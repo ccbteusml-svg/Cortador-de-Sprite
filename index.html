@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sprite Cutter Pro (Final)</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans pb-24 overflow-hidden select-none">
+
+    <header class="bg-blue-600 text-white p-3 shadow-lg flex justify-between items-center z-50 relative">
+        <h1 class="font-bold text-sm">✂️ SpritePro</h1>
+        <label class="bg-white text-blue-600 px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1 shadow-sm active:scale-95 transition">
+            <i data-lucide="folder-open" class="w-3 h-3"></i> Abrir
+            <input type="file" id="uploadInput" accept="image/*" class="hidden"/>
+        </label>
+    </header>
+
+    <div class="h-[calc(100vh-60px)] flex flex-col lg:flex-row">
+        
+        <div class="absolute top-16 left-1/2 -translate-x-1/2 z-40 bg-slate-800/90 backdrop-blur text-white p-2 rounded-full shadow-xl flex gap-4 items-center border border-slate-600 transition-all" id="floatingToolbar">
+            <button id="btnModePan" class="p-3 rounded-full bg-blue-500 text-white shadow-lg ring-2 ring-blue-300 transition-transform active:scale-90">
+                <i data-lucide="hand" class="w-6 h-6"></i>
+            </button>
+            
+            <div class="h-8 w-px bg-slate-600"></div>
+
+            <button id="btnModeEdit" class="p-3 rounded-full bg-slate-700 text-slate-300 hover:text-white transition-transform active:scale-90">
+                <i data-lucide="move" class="w-6 h-6"></i>
+            </button>
+        </div>
+
+        <div class="relative flex-1 bg-slate-200 overflow-hidden touch-none" id="viewport">
+            <div id="canvasWrapper" class="origin-top-left absolute will-change-transform">
+                <canvas id="mainCanvas"></canvas>
+                </div>
+
+            <div id="placeholderText" class="absolute inset-0 flex flex-col items-center justify-center text-slate-400 pointer-events-none p-6 text-center">
+                <i data-lucide="image-plus" class="w-16 h-16 mb-4 opacity-50"></i>
+                <p>Abra uma imagem para começar</p>
+            </div>
+            
+            <div id="statusIndicator" class="absolute bottom-4 left-1/2 -translate-x-1/2 bg-black/60 text-white text-xs px-3 py-1 rounded-full pointer-events-none opacity-0 transition-opacity">
+                Zoom: 100%
+            </div>
+        </div>
+
+        <div class="bg-white border-t border-slate-200 lg:border-l lg:w-80 lg:h-full overflow-y-auto flex flex-col z-30 shadow-[0_-5px_15px_rgba(0,0,0,0.1)]">
+            
+            <div class="w-full flex justify-center py-2 lg:hidden">
+                <div class="w-12 h-1.5 bg-slate-200 rounded-full"></div>
+            </div>
+
+            <div class="p-4 space-y-6">
+                <div>
+                    <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Configuração da Grade</h3>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="bg-slate-50 p-2 rounded border border-slate-100">
+                            <label class="text-[10px] font-bold text-slate-500 block">Colunas</label>
+                            <input type="number" id="cols" value="4" class="w-full bg-transparent font-bold text-xl outline-none">
+                        </div>
+                        <div class="bg-slate-50 p-2 rounded border border-slate-100">
+                            <label class="text-[10px] font-bold text-slate-500 block">Linhas</label>
+                            <input type="number" id="rows" value="4" class="w-full bg-transparent font-bold text-xl outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Tamanho do Corte (Px)</h3>
+                    <div class="space-y-4">
+                        <div>
+                            <div class="flex justify-between text-sm font-bold mb-1">
+                                <span>Largura</span>
+                                <span class="text-blue-600 bg-blue-50 px-2 rounded" id="val-cellWidth">32</span>
+                            </div>
+                            <input type="range" id="cellWidth" min="1" max="500" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-sm font-bold mb-1">
+                                <span>Altura</span>
+                                <span class="text-blue-600 bg-blue-50 px-2 rounded" id="val-cellHeight">32</span>
+                            </div>
+                            <input type="range" id="cellHeight" min="1" max="500" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600">
+                        </div>
+                    </div>
+                </div>
+
+                <button id="btnExtract" class="w-full py-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-lg shadow-blue-200 active:scale-95 transition flex justify-center items-center gap-2">
+                    <i data-lucide="scissors" class="w-5 h-5"></i>
+                    Cortar e Ver Resultados
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="resultsModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-[60] hidden flex flex-col justify-end lg:justify-center">
+        <div class="bg-white w-full lg:w-[800px] lg:mx-auto h-[80vh] rounded-t-2xl lg:rounded-2xl flex flex-col shadow-2xl overflow-hidden animate-slide-up">
+            <div class="p-4 border-b flex justify-between items-center bg-slate-50">
+                <h3 class="font-bold text-lg flex items-center gap-2">
+                    <i data-lucide="images" class="w-5 h-5 text-blue-500"></i>
+                    Sprites Extraídos (<span id="countDisplay">0</span>)
+                </h3>
+                <button onclick="closeResults()" class="p-2 hover:bg-slate-200 rounded-full"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            
+            <div id="gallery" class="flex-1 overflow-y-auto p-4 grid grid-cols-4 sm:grid-cols-6 gap-3 content-start"></div>
+            
+            <div class="p-4 border-t bg-slate-50">
+                <button id="btnDownloadAll" class="w-full bg-green-600 text-white font-bold py-3 rounded-xl shadow active:scale-95 transition">
+                    Baixar Tudo (ZIP)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+    <script>lucide.createIcons();</script>
+</body>
+</html>
